@@ -105,13 +105,7 @@ def argparse_choices_pre_type_kwargs(
     So fix it with duct tape. type=argparse_choices_pre_type()
     """
 
-    def ret(s: str):
-        if s not in choices:
-            raise argparse.ArgumentTypeError(
-                "invalid choice: {} (choose from {})".format(
-                    s, ", ".join(repr(c) for c in choices)
-                ),
-            )
-        return type(s)
-
-    return {"type": ret, "metavar": "{%s}" % ",".join(choices)}
+    return {
+        "type": argparse_choices_pre_type(choices, type),
+        "metavar": "{%s}" % ",".join(choices),
+    }
