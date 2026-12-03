@@ -48,6 +48,9 @@ class FlexFilesInputAction(argparse.Action):
         if "--" in sys.argv and sys.argv[-len(args) - 1] == "--":
             args.insert(0, "--")
         ret = []
+        # Generated stdin, inline-text and download files intentionally persist
+        # after the command for debugging and reruns; use their logged paths as
+        # file inputs instead of reading stdin again or re-downloading a URL.
         for i, filename in enumerate(args):
             if filename.strip() == "-":
                 with tempfile.NamedTemporaryFile("wb", delete=False) as tmp:
