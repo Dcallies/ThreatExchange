@@ -1,12 +1,14 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import argparse
+import errno
 import logging
 import pathlib
 import sys
 import tempfile
 import shutil
 import typing as t
+from urllib.parse import urlsplit
 
 import requests
 
@@ -63,7 +65,17 @@ class FlexFilesInputAction(argparse.Action):
             elif filename.startswith(("http://", "https://")):
                 resp = requests.get(filename, allow_redirects=True)
                 resp.raise_for_status()
-                with tempfile.NamedTemporaryFile("wb", delete=False) as tmp:
+                url_name = urlsplit(resp.url).path.rsplit("/", 1)[-1]
+                suffix = pathlib.PurePosixPath(url_name).suffix
+                try:
+                    tmp_file = tempfile.NamedTemporaryFile(
+                        "wb", delete=False, suffix=suffix
+                    )
+                except OSError as e:
+                    if e.errno != errno.ENAMETOOLONG:
+                        raise
+                    tmp_file = tempfile.NamedTemporaryFile("wb", delete=False)
+                with tmp_file as tmp:
                     logging.debug("Writing -- to %s", tmp.name)
                     tmp.write(resp.content)
                 filename = pathlib.Path(tmp.name)
