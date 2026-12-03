@@ -1,5 +1,7 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import json
+
 import pytest
 from threatexchange.cli.tests.e2e_test_helper import (
     ThreatExchangeCLIE2eHelper,
@@ -24,6 +26,39 @@ def test_required_argument(cli: ThreatExchangeCLIE2eHelper) -> None:
     )
     cli.assert_cli_output((), expected_output=f"ncmec {name}")  # Defaults to list
     cli.assert_cli_output(("list",), expected_output=f"ncmec {name}")
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["environment", "name", "enabled"],
+    ids=["missing-environment", "missing-name", "wrong-enabled-type"],
+)
+def test_list_skips_invalid_collab(cli, tmp_path, caplog, field):
+    cli.cli_call(
+        "edit",
+        "ncmec",
+        "-C",
+        "healthy",
+        f"--environment={NCMECEnvironment.test_NGO.name}",
+    )
+    healthy_path = tmp_path / "collab_configs" / "healthy.json"
+    healthy_bytes = healthy_path.read_bytes()
+    broken = json.loads(healthy_bytes)
+    broken["name"] = "broken"
+    if field == "enabled":
+        broken[field] = "true"
+    else:
+        del broken[field]
+    broken_path = healthy_path.with_name("broken.json")
+    broken_bytes = json.dumps(broken).encode()
+    broken_path.write_bytes(broken_bytes)
+    caplog.clear()
+
+    cli.assert_cli_output(("list",), expected_output="ncmec healthy")
+
+    assert f"Failed to parse collab config: {broken_path}" in caplog.messages
+    assert healthy_path.read_bytes() == healthy_bytes
+    assert broken_path.read_bytes() == broken_bytes
 
 
 def test_editing_collab(cli: ThreatExchangeCLIE2eHelper) -> None:

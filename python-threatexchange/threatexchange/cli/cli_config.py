@@ -15,7 +15,7 @@ import json
 import pathlib
 import logging
 
-from dacite import WrongTypeError
+from dacite import MissingValueError, WrongTypeError
 
 from threatexchange.exchanges import collab_config
 from threatexchange.exchanges.impl.stop_ncii_api import StopNCIICredentials
@@ -148,7 +148,7 @@ class CliState(collab_config.CollaborationConfigStoreBase):
                 try:
                     config = dataclass_json.dataclass_load_dict(content, ctype)
                     ret.append(config)
-                except WrongTypeError:
+                except (WrongTypeError, MissingValueError):
                     logging.exception("Failed to parse collab config: %s", f)
             self._cache = {c.name: c for c in ret}
         return list(self._cache.values())
