@@ -11,8 +11,9 @@ T = t.TypeVar("T")
 
 
 def dataclass_dump_file(path: pathlib.Path, obj) -> None:
+    serialized = dataclass_dumps(obj)
     with path.open("w") as fp:
-        dataclass_dump(fp, obj)
+        fp.write(serialized)
 
 
 def dataclass_dump_dict(obj: t.Any) -> t.Dict[str, t.Any]:
