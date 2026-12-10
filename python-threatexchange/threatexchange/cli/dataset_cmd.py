@@ -14,6 +14,7 @@ from threatexchange.cli.dataset_index_benchmark_cmd import IndexBenchmarkCommand
 from threatexchange.cli.exceptions import CommandError
 from threatexchange.content_type.content_base import ContentType
 from threatexchange.exchanges.fetch_state import FetchedSignalMetadata
+from threatexchange.signal_type.pdq.signal import PdqSignal
 from threatexchange.signal_type.signal_base import SignalType
 
 
@@ -158,6 +159,13 @@ class _DatasetOutputCommand(DatasetSubcommandsImpl, command_base.Command):
         signal_str: str,
         metadata: t.Optional[FetchedSignalMetadata],
     ) -> None:
+        if signal_type is PdqSignal and any(c in signal_str for c in "\n\r\v\f"):
+            # The text format has one signal per line; this is not a key rewrite.
+            try:
+                signal_str = PdqSignal.validate_signal_str(signal_str)
+            except ValueError:
+                # Some exchanges provide unvalidated keys. Keep their existing output.
+                pass
         if len(self.only_signals) != 1:
             print(signal_type.get_name(), end=" ")
         print(signal_str, end="")

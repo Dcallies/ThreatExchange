@@ -123,20 +123,21 @@ def test_typed_query_matches_text_query() -> None:
     packed = int(text, 16)
     at_threshold = f"{packed ^ ((1 << 31) - 1):064x}"
     out_of_range = f"{packed ^ ((1 << 32) - 1):064x}"
+    spaced = "\t".join(["00", "81", "02", "A5"] * 8)
     index = PDQIndex2(
         entries=[
             (text, "first"),
             (at_threshold, "boundary"),
             (out_of_range, "outside"),
-            (text, "second"),
+            (spaced, "second"),
         ]
     )
 
-    # The legacy trailing newline is accepted by the parser, not passed to FAISS.
-    signal = PdqSignal.fromStr(text + "\n")
+    signal = PdqSignal.fromStr(spaced + "\n")
     results = index.query2(signal)
     assert results == index.query(text)
-    assert results == index.query(PdqSignal.validate_signal_str(text + "\n"))
+    assert results == index.query(spaced + "\n")
+    assert results == index.query(PdqSignal.validate_signal_str(spaced))
     assert {result.metadata: result.similarity_info.distance for result in results} == {
         "first": 0,
         "second": 0,

@@ -5,7 +5,6 @@ Wrapper around the Photo PDQ signal type.
 """
 
 import typing as t
-import re
 import random
 
 from threatexchange.signal_type.pdq.pdq_hasher import pdq_from_bytes
@@ -99,15 +98,7 @@ class PdqSignal(
 
     @classmethod
     def validate_signal_str(cls, signal_str: str) -> str:
-        """
-        Accept 64 lowercase hex digits and an optional final newline.
-
-        Keep the legacy input format for callers that use the original text as
-        an index key. Use ``fromStr`` directly to parse other hex spellings.
-        The result is canonical lowercase hex without the newline.
-        """
-        if not re.match("^[0-9a-f]{64}$", signal_str):
-            raise ValueError("invalid PDQ hash")
+        """Parse PDQ hex text with ``fromStr`` and return canonical lowercase hex."""
         return str(cls.fromStr(signal_str))
 
     @classmethod
@@ -117,6 +108,7 @@ class PdqSignal(
         hash2: str,
         pdq_dist_threshold: int = PDQ_CONFIDENT_MATCH_THRESHOLD,
     ) -> signal_base.SignalComparisonResult:
+        """Compare normalized PDQ hex; use ``validate_signal_str`` for raw text."""
         dist = simple_distance(hash1, hash2)
         return signal_base.SignalComparisonResult.from_simple_dist(
             dist, pdq_dist_threshold

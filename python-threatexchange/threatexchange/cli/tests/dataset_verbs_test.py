@@ -15,8 +15,16 @@ from threatexchange.cli.fetch_cmd import FetchCommand
 from threatexchange.cli.main import _get_settings, execute_command, get_argparse
 from threatexchange.cli.tests.e2e_test_helper import ThreatExchangeCLIE2eHelper, te_cli
 from threatexchange.content_type.text import TextContent
-from threatexchange.exchanges.collab_config import CollaborationConfigBase
-from threatexchange.exchanges.fetch_state import FetchDelta, SignalOpinionCategory
+from threatexchange.exchanges.collab_config import (
+    CollaborationConfigBase,
+    CollaborationConfigWithDefaults,
+)
+from threatexchange.exchanges.fetch_state import (
+    FetchDelta,
+    FetchedSignalMetadata,
+    SignalOpinionCategory,
+)
+from threatexchange.exchanges.impl.techagainstterrorism_api import TATCheckpoint
 from threatexchange.exchanges.tests.fake_exchange import (
     FakeCheckpoint,
     FakeSignalMetadata,
@@ -388,6 +396,38 @@ def test_rebuild_persists_filtered_payloads(selected_data: CLISettings) -> None:
     assert len(matches) == 1
     assert [name for name, _ in matches[0].metadata] == ["First"]
     assert index.query("not in selected data") == []
+
+
+@pytest.mark.parametrize("line_break", ["\n", "\r", "\v", "\f"])
+def test_plain_text_pdq_export_can_be_matched(tmp_path: Path, line_break: str) -> None:
+    settings, _ = _get_settings(CLiConfig(), tmp_path)
+    collab = CollaborationConfigWithDefaults(name="Synthetic PDQ", api="tat")
+    settings.exchanges.exchange_update(collab, create=True)
+    canonical = "008102a5" * 8
+    multiline = canonical[:32] + line_break + canonical[32:]
+    single_line = "FF" * 32
+    store = settings.fetched_state.get_for_collab(collab)
+    store.merge(
+        collab,
+        FetchDelta(
+            {
+                ("pdq", multiline): FetchedSignalMetadata(),
+                ("pdq", single_line): FetchedSignalMetadata(),
+            },
+            TATCheckpoint("123"),
+        ),
+    )
+    store.flush()
+
+    exported = run(settings, "print", "-S", "-s", "pdq")
+    assert sorted(exported.splitlines()) == sorted([canonical, single_line])
+    hashes = tmp_path / "exported-hashes.txt"
+    hashes.write_text(exported)
+    run(settings, "rebuild-indices", "-s", "pdq")
+    args = ["match", "--hashes", "-A", "-S", "pdq", "photo", str(hashes)]
+    with patch("sys.stdout", new=StringIO()) as out:
+        execute_command(settings, get_argparse(settings).parse_args(args))
+    assert out.getvalue().count("(Synthetic PDQ) INVESTIGATION_SEED") == 2
 
 
 def test_canonical_sample_and_fetch_match(te_cli: ThreatExchangeCLIE2eHelper) -> None:

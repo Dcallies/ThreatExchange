@@ -12,6 +12,13 @@ from threatexchange.signal_type.pdq.pdq_utils import BITS_IN_PDQ
 PDQ_HASH_TYPE = t.Union[str, bytes]
 
 
+def _decode_hash(encoded: PDQ_HASH_TYPE) -> bytes:
+    # Text follows PdqSignal.fromStr; the bytes input remains ASCII hex.
+    if isinstance(encoded, bytes):
+        return binascii.unhexlify(encoded)
+    return bytes.fromhex(encoded)
+
+
 def uint64_to_int64(as_uint64: int):
     """
     Returns the int64 number represented by the same byte representation as the the provided integer if it was understood to
@@ -89,7 +96,7 @@ class PDQHashIndex(ABC):
             the entry for both the hashes if they were both in the queries list.
         """
         query_vectors = [
-            numpy.frombuffer(binascii.unhexlify(q), dtype=numpy.uint8) for q in queries
+            numpy.frombuffer(_decode_hash(q), dtype=numpy.uint8) for q in queries
         ]
         qs = numpy.array(query_vectors)
         limits, _, I = self.faiss_index.range_search(qs, threshhold + 1)
@@ -127,7 +134,7 @@ class PDQHashIndex(ABC):
         """
 
         query_vectors = [
-            numpy.frombuffer(binascii.unhexlify(q), dtype=numpy.uint8) for q in queries
+            numpy.frombuffer(_decode_hash(q), dtype=numpy.uint8) for q in queries
         ]
         qs = numpy.array(query_vectors)
         limits, similarities, I = self.faiss_index.range_search(qs, threshhold + 1)
@@ -204,7 +211,7 @@ class PDQFlatHashIndex(PDQHashIndex):
             then the ids for the hashes will be assumed to be their respective index
             in hashes (i.e., the nth hash would have id n, starting from 0).
         """
-        hash_bytes = [binascii.unhexlify(hash) for hash in hashes]
+        hash_bytes = [_decode_hash(hash) for hash in hashes]
         vectors = list(
             map(lambda h: numpy.frombuffer(h, dtype=numpy.uint8), hash_bytes)
         )
@@ -259,7 +266,7 @@ class PDQMultiHashIndex(PDQHashIndex):
         -------
         a PDQMultiHashIndex of these hashes
         """
-        hash_bytes = [binascii.unhexlify(hash) for hash in hashes]
+        hash_bytes = [_decode_hash(hash) for hash in hashes]
         vectors = list(
             map(lambda h: numpy.frombuffer(h, dtype=numpy.uint8), hash_bytes)
         )

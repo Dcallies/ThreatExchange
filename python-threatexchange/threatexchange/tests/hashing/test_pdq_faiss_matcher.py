@@ -37,6 +37,11 @@ class MixinTests:
             result = self.index.search(query, 0)
             self.assertEqualPDQHashSearchResults(result, [[q] for q in query])
 
+        def test_ascii_hex_bytes_remain_supported(self):
+            query = b"aa" * 32
+            self.index.add([query], [100])
+            assert self.index.search([query], 0) == [[query.decode("ascii")]]
+
         def test_search_index_for_near_matches(self):
             query = test_hashes[:1]
             result = self.index.search(query, 16)

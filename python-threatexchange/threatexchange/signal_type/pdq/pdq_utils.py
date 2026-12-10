@@ -58,13 +58,13 @@ def pdq_match(pdq_hex_a: str, pdq_hex_b: str, threshold: int) -> bool:
 
 def convert_pdq_strings_to_ndarray(pdq_strings: t.Iterable[str]) -> np.ndarray:
     """
-    Convert multiple PDQ hash strings to a numpy array.
+    Convert PDQ hex text, including whitespace between bytes, to a NumPy array.
     """
     binary_arrays = []
     for pdq_str in pdq_strings:
-        if len(pdq_str) != PDQ_HEX_STR_LEN:
-            raise ValueError("PDQ hash string must be 64 hex characters long")
         hash_bytes = bytes.fromhex(pdq_str)
+        if len(hash_bytes) != BITS_IN_PDQ // 8:
+            raise ValueError("PDQ hash must decode to 32 bytes")
         binary_array = np.unpackbits(np.frombuffer(hash_bytes, dtype=np.uint8))
         binary_arrays.append(binary_array)
 
