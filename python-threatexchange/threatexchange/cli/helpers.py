@@ -19,6 +19,10 @@ import tempfile
 import typing as t
 import urllib.parse
 
+from threatexchange.exchanges.collab_config import CollaborationConfigBase
+from threatexchange.exchanges.fetch_state import FetchedSignalMetadata
+from threatexchange.exchanges.signal_exchange_api import TSignalExchangeAPICls
+from threatexchange.signal_type.signal_base import SignalType2
 from threatexchange.storage.interfaces import SignalQueryHistoryRecord
 
 _MATCH_HISTORY_ID_RE = re.compile(
@@ -63,6 +67,25 @@ def line_tokens(line: str, names: t.Collection[str]) -> t.List[str]:
     if line == "--" or line.startswith("-- "):
         return tokens + ["--", line[2:].strip()]
     return tokens + [line] if line else tokens
+
+
+def convert_to_signals(
+    api_cls: TSignalExchangeAPICls,
+    signal_type: t.Type[SignalType2],
+    collab: CollaborationConfigBase,
+    records: t.Mapping[t.Any, t.Any],
+) -> t.Mapping[str, FetchedSignalMetadata]:
+    """
+    The signals of one type in fetched records.
+
+    An extension's API can return its own class for a signal type, which isn't
+    the CLI's if that was converted by to_signal_type2(), so this goes by name.
+    """
+    converted = api_cls.naive_convert_to_signal_type([signal_type], collab, records)
+    for s_type, signals in converted.items():
+        if s_type.get_name() == signal_type.get_name():
+            return signals
+    return {}
 
 
 class InputKind(enum.Enum):
